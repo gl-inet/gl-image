@@ -10,16 +10,81 @@ separately from the OpenWrt firmware in the parent directory.
 
 ## Build Environment
 
-Use a case-sensitive GNU/Linux filesystem. On Ubuntu, install:
+The supported build environment for this release is **Ubuntu 22.04 on an
+x86-64 Linux host**. Use the Docker build below when the host runs another
+Linux distribution or a newer compiler. In particular, do not work around
+compiler failures by disabling warnings-as-errors in TF-A; use the documented
+environment so that real build errors remain visible.
+
+The source must be on a case-sensitive Linux filesystem. On Windows, clone the
+repository inside the WSL2 Linux filesystem (for example, under `~/src`), not
+under `/mnt/c`, and run Docker from WSL2. A container does not make a
+case-insensitive host bind mount case-sensitive. Native Windows and macOS
+builds are not supported.
+
+The platform DRAM and eFuse objects supplied with the TF-A snapshot are
+retained under `atf-20250304-5ea9f9736/plat/mediatek/mt7988/drivers/` as build
+inputs.
+
+### Recommended: Build with Docker
+
+Docker packages the tested Ubuntu release, cross compiler, Python alias and
+other host tools. From the repository root, run:
 
 ```sh
-sudo apt install build-essential gcc-aarch64-linux-gnu \
-  device-tree-compiler bison flex libssl-dev python3 python3-pyelftools
+BOOT_DIR="$PWD/versions/4.9.1/mt7988-mt7987-boot"
+
+docker build \
+  --tag gl-be14000-boot:ubuntu-22.04 \
+  "$BOOT_DIR"
+
+docker run --rm \
+  --user "$(id -u):$(id -g)" \
+  --env HOME=/tmp \
+  --volume "$BOOT_DIR:/work" \
+  --workdir /work \
+  gl-be14000-boot:ubuntu-22.04 \
+  bash -lc '
+    set -euo pipefail
+    make -C Uboot-upstream gl_be14000_defconfig
+    make -C Uboot-upstream -j"$(nproc)"
+    cp Uboot-upstream/u-boot.bin atf-20250304-5ea9f9736/u-boot.bin
+    make -C atf-20250304-5ea9f9736 gl_be14000_defconfig
+    make -C atf-20250304-5ea9f9736 -j"$(nproc)"
+  '
 ```
 
-Install these dependencies before building without network access. The platform
-DRAM and eFuse objects supplied with the TF-A snapshot are retained under
-`atf-20250304-5ea9f9736/plat/mediatek/mt7988/drivers/` as build inputs.
+The first command downloads the Ubuntu base image and packages, so it requires
+network access. The actual bootloader build uses only the checked-out source
+and can be repeated with the cached image while offline. Build artifacts remain
+in the source directory and are owned by the invoking host user.
+
+After a successful build, verify the expected files:
+
+```sh
+test -s Uboot-upstream/u-boot.bin
+test -s atf-20250304-5ea9f9736/build/mt7988/release/fip.bin
+test -s atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
+sha256sum \
+  atf-20250304-5ea9f9736/build/mt7988/release/fip.bin \
+  atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
+```
+
+### Native Ubuntu 22.04 Build
+
+Docker is recommended but not required on a matching Ubuntu 22.04 x86-64
+host. Install the same dependencies used by the container:
+
+```sh
+sudo apt update
+sudo apt install --no-install-recommends \
+  bc bison build-essential ca-certificates device-tree-compiler flex \
+  gcc-aarch64-linux-gnu libssl-dev python3 python3-pyelftools \
+  python-is-python3 swig
+```
+
+Then follow the U-Boot and TF-A commands below. `python-is-python3` is required
+because the TF-A configuration tooling invokes `python`, not `python3`.
 
 ## Build U-Boot
 
