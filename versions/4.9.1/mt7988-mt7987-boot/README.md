@@ -29,12 +29,14 @@ inputs.
 ### Recommended: Build with Docker
 
 Docker packages the tested Ubuntu release, cross compiler, Python alias and
-other host tools. From the repository root, run:
+other host tools. The Dockerfile is included at
+`versions/4.9.1/mt7988-mt7987-boot/Dockerfile`. From the repository root, run:
 
 ```sh
 BOOT_DIR="$PWD/versions/4.9.1/mt7988-mt7987-boot"
 
 docker build \
+  --file "$BOOT_DIR/Dockerfile" \
   --tag gl-be14000-boot:ubuntu-22.04 \
   "$BOOT_DIR"
 
