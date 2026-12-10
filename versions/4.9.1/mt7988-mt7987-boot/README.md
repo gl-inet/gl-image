@@ -1,4 +1,4 @@
-# GL-BE14000 Bootloader
+# GL-BE14000/GL-BE10000 Bootloader
 
 For normal operating-system firmware upgrades, see
 [Install the firmware](../GL-BE14000_FIRMWARE_GUIDE.md#install-the-firmware).
