@@ -4,9 +4,16 @@ For normal operating-system firmware upgrades, see
 [Install the firmware](../GL-BE14000_FIRMWARE_GUIDE.md#install-the-firmware).
 This README covers building and installing the bootloader images.
 
-This directory contains U-Boot 2025.04-rc3 and the MediaTek TF-A snapshot
-`atf-20250304-5ea9f9736` for GL-BE14000 (MT7988). The bootloader is built
-separately from the OpenWrt firmware in the parent directory.
+This directory is a shared bootloader SDK for GL-BE10000 (MT7987) and
+GL-BE14000 (MT7988). It contains U-Boot 2025.04-rc3 and the MediaTek TF-A
+snapshot `atf-20250304-5ea9f9736`. Select the model by using its defconfig;
+do not copy or modify the SDK to build the other model. The bootloader is
+built separately from the OpenWrt firmware in the parent directory.
+
+| Model | Build name | SoC | U-Boot defconfig | TF-A defconfig | Output directory |
+| --- | --- | --- | --- | --- | --- |
+| GL-BE10000 | `gl_be10000` | MT7987 | `Uboot-upstream/configs/gl_be10000_defconfig` | `atf-20250304-5ea9f9736/configs/gl_be10000_defconfig` | `atf-20250304-5ea9f9736/build/mt7987/release/` |
+| GL-BE14000 | `gl_be14000` | MT7988 | `Uboot-upstream/configs/gl_be14000_defconfig` | `atf-20250304-5ea9f9736/configs/gl_be14000_defconfig` | `atf-20250304-5ea9f9736/build/mt7988/release/` |
 
 ## Build Environment
 
@@ -23,8 +30,8 @@ case-insensitive host bind mount case-sensitive. Native Windows and macOS
 builds are not supported.
 
 The platform DRAM and eFuse objects supplied with the TF-A snapshot are
-retained under `atf-20250304-5ea9f9736/plat/mediatek/mt7988/drivers/` as build
-inputs.
+retained under the corresponding `mt7987` and `mt7988` platform directories as
+build inputs.
 
 ### Recommended: Build with Docker
 
@@ -34,24 +41,27 @@ other host tools. The Dockerfile is included at
 
 ```sh
 BOOT_DIR="$PWD/versions/4.9.1/mt7988-mt7987-boot"
+BOOT_MODEL=gl_be10000 # Use gl_be14000 for GL-BE14000.
+BOOT_SOC=mt7987       # Use mt7988 for GL-BE14000.
 
 docker build \
   --file "$BOOT_DIR/Dockerfile" \
-  --tag gl-be14000-boot:ubuntu-22.04 \
+  --tag gl-mt7988-mt7987-boot:ubuntu-22.04 \
   "$BOOT_DIR"
 
 docker run --rm \
   --user "$(id -u):$(id -g)" \
   --env HOME=/tmp \
+  --env BOOT_MODEL="$BOOT_MODEL" \
   --volume "$BOOT_DIR:/work" \
   --workdir /work \
-  gl-be14000-boot:ubuntu-22.04 \
+  gl-mt7988-mt7987-boot:ubuntu-22.04 \
   bash -lc '
     set -euo pipefail
-    make -C Uboot-upstream gl_be14000_defconfig
+    make -C Uboot-upstream "${BOOT_MODEL}_defconfig"
     make -C Uboot-upstream -j"$(nproc)"
     cp Uboot-upstream/u-boot.bin atf-20250304-5ea9f9736/u-boot.bin
-    make -C atf-20250304-5ea9f9736 gl_be14000_defconfig
+    make -C atf-20250304-5ea9f9736 "${BOOT_MODEL}_defconfig"
     make -C atf-20250304-5ea9f9736 -j"$(nproc)"
   '
 ```
@@ -65,11 +75,11 @@ After a successful build, verify the expected files:
 
 ```sh
 test -s Uboot-upstream/u-boot.bin
-test -s atf-20250304-5ea9f9736/build/mt7988/release/fip.bin
-test -s atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
+test -s "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/fip.bin"
+test -s "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/bl2.img"
 sha256sum \
-  atf-20250304-5ea9f9736/build/mt7988/release/fip.bin \
-  atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
+  "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/fip.bin" \
+  "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/bl2.img"
 ```
 
 ### Native Ubuntu 22.04 Build
@@ -88,13 +98,30 @@ sudo apt install --no-install-recommends \
 Then follow the U-Boot and TF-A commands below. `python-is-python3` is required
 because the TF-A configuration tooling invokes `python`, not `python3`.
 
+## Select the Model
+
+Run from this directory and select exactly one model:
+
+```sh
+# GL-BE10000
+BOOT_MODEL=gl_be10000
+BOOT_SOC=mt7987
+
+# GL-BE14000 (use these values instead)
+# BOOT_MODEL=gl_be14000
+# BOOT_SOC=mt7988
+```
+
+The same source tree and commands build both models. Only `BOOT_MODEL` and the
+corresponding output directory change.
+
 ## Build U-Boot
 
 Run from this directory:
 
 ```sh
 export CROSS_COMPILE=aarch64-linux-gnu-
-make -C Uboot-upstream gl_be14000_defconfig
+make -C Uboot-upstream "${BOOT_MODEL}_defconfig"
 make -C Uboot-upstream -j"$(nproc)"
 ```
 
@@ -106,15 +133,15 @@ Run from this directory after building U-Boot:
 
 ```sh
 cp Uboot-upstream/u-boot.bin atf-20250304-5ea9f9736/u-boot.bin
-make -C atf-20250304-5ea9f9736 gl_be14000_defconfig
+make -C atf-20250304-5ea9f9736 "${BOOT_MODEL}_defconfig"
 make -C atf-20250304-5ea9f9736 -j"$(nproc)"
 ```
 
 The boot images are:
 
 ```text
-atf-20250304-5ea9f9736/build/mt7988/release/fip.bin
-atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
+atf-20250304-5ea9f9736/build/$BOOT_SOC/release/fip.bin
+atf-20250304-5ea9f9736/build/$BOOT_SOC/release/bl2.img
 ```
 
 ## Image Purpose and Supported Hardware
@@ -122,10 +149,23 @@ atf-20250304-5ea9f9736/build/mt7988/release/bl2.img
 | Build output | Contents | Installation target |
 | --- | --- | --- |
 | `Uboot-upstream/u-boot.bin` | Raw U-Boot payload (BL33). | Input to the TF-A build. |
-| `atf-20250304-5ea9f9736/build/mt7988/release/fip.bin` | TF-A FIP containing BL31 and the U-Boot BL33 payload. | Upload to `/uboot.html`, or use the serial `mtkupgrade fip` operation. |
-| `atf-20250304-5ea9f9736/build/mt7988/release/bl2.img` | First-stage boot image; initializes DRAM and loads FIP. | The separate serial `mtkupgrade bl2` operation. |
+| `atf-20250304-5ea9f9736/build/<soc>/release/fip.bin` | TF-A FIP containing BL31 and the U-Boot BL33 payload. | Upload to `/uboot.html`, or use the serial `mtkupgrade fip` operation. |
+| `atf-20250304-5ea9f9736/build/<soc>/release/bl2.img` | First-stage boot image; initializes DRAM and loads FIP. | The separate serial `mtkupgrade bl2` operation. |
 
-These images are for **GL-BE14000** with the hardware configuration below:
+Use `mt7987` for `<soc>` when building GL-BE10000 and `mt7988` for
+GL-BE14000.
+
+### GL-BE10000 Hardware Profile
+
+- SoC: MT7987; DDR4; SPI NAND with the TF-A `4K+256` page/OOB format.
+- U-Boot configuration: `gl_be10000_defconfig`; device tree:
+  `Uboot-upstream/arch/arm/dts/gl-be10000.dts`.
+- TF-A configuration: `atf-20250304-5ea9f9736/configs/gl_be10000_defconfig`.
+- The boot partitions are `bl2` (offset `0x0`, size `0x100000`),
+  `u-boot-env` (offset `0x100000`, size `0x80000`), and `fip` (offset
+  `0x580000`, size `0x300000`). Preserve the intervening `factory` partition.
+
+### GL-BE14000 Hardware Profile
 
 - SoC: MT7988; eMMC; TF-A uses the DDR combination configuration,
   automatic DRAM size detection, DDR3 2133 / DDR4 2666 settings.
@@ -166,8 +206,8 @@ BL2. Use the serial procedure below when BL2 must also be replaced.
 2. Record the checksums on the build PC:
 
    ```sh
-   sha256sum atf-20250304-5ea9f9736/build/mt7988/release/fip.bin
-   md5sum atf-20250304-5ea9f9736/build/mt7988/release/fip.bin
+   sha256sum "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/fip.bin"
+   md5sum "atf-20250304-5ea9f9736/build/$BOOT_SOC/release/fip.bin"
    ```
 
    SHA256 identifies the image in the installation record. MD5 is used only
@@ -218,12 +258,26 @@ and run the corresponding `mtkupgrade` command at the U-Boot prompt.
 
 ### Check the Existing Bootloader and Storage
 
-At the U-Boot prompt, run:
+At the U-Boot prompt, run the common checks:
 
 ```text
 version
 help mtkupgrade
 printenv ipaddr serverip
+```
+
+For GL-BE10000, inspect the SPI NAND partitions:
+
+```text
+mtd list
+```
+
+Confirm that the named `bl2` and `fip` partitions match the GL-BE10000 NAND
+layout above.
+
+For GL-BE14000, inspect eMMC:
+
+```text
 mmc dev 0 0
 mmc info
 mmc part
@@ -238,10 +292,12 @@ recovery procedure for a device whose bootloader no longer runs.
 
 Run **one** of the following interactive commands at the U-Boot prompt:
 
-| Operation | Command | TFTP filename to enter |
-| --- | --- | --- |
-| Install the complete FIP (BL31 and U-Boot). | `mtkupgrade fip` | `fip-be14000.bin` |
-| Install BL2. | `mtkupgrade bl2` | `bl2-be14000.img` |
+| Model | Operation | Command | TFTP filename to enter |
+| --- | --- | --- | --- |
+| GL-BE10000 | Install the complete FIP (BL31 and U-Boot). | `mtkupgrade fip` | `fip-be10000.bin` |
+| GL-BE10000 | Install BL2. | `mtkupgrade bl2` | `bl2-be10000.img` |
+| GL-BE14000 | Install the complete FIP (BL31 and U-Boot). | `mtkupgrade fip` | `fip-be14000.bin` |
+| GL-BE14000 | Install BL2. | `mtkupgrade bl2` | `bl2-be14000.img` |
 
 Select **TFTP client** from the load-method menu. Enter U-Boot address
 `192.168.1.1`, server address `192.168.1.2`, mask `255.255.255.0`
@@ -262,8 +318,8 @@ Then run:
 reset
 ```
 
-Preserve the factory/calibration data, operating-system partitions and GPT and
-boot environment unless the selected operation explicitly resets it.
+Preserve the factory/calibration data, operating-system partitions, partition
+table and boot environment unless the selected operation explicitly resets it.
 A partition-table or whole-device image write is not required for these steps.
 BL2 replacement is sensitive to DRAM and storage compatibility; do not proceed
 after any validation or write failure.
@@ -271,11 +327,13 @@ after any validation or write failure.
 
 ## Source References
 
-- `Uboot-upstream/configs/gl_be14000_defconfig` and the board device tree above.
+- `Uboot-upstream/configs/gl_be10000_defconfig`,
+  `Uboot-upstream/configs/gl_be14000_defconfig` and the board device trees above.
 - `Uboot-upstream/failsafe/failsafe.c` and
   `Uboot-upstream/failsafe/fsdata/uboot.html`: Web upload format and write target.
-- `Uboot-upstream/board/mediatek/common/bootmenu_mmc.c` and
-  `bootmenu_mmc_common.c`: upgrade targets and storage writes.
+- `Uboot-upstream/board/mediatek/common/bootmenu_mtd.c`,
+  `bootmenu_mtd_common.c`, `bootmenu_mmc.c` and `bootmenu_mmc_common.c`:
+  model-specific upgrade targets and storage writes.
 - `Uboot-upstream/board/mediatek/common/cmd_mtkupgrade.c` and
   `load_data.c`: interactive upgrade and TFTP prompts.
 
