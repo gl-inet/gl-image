@@ -232,18 +232,20 @@ BL2. Use the serial procedure below when BL2 must also be replaced.
    `Uboot-upstream/u-boot.bin`, `bl2.img`, a sysupgrade image, or a
    whole-flash image. Renaming a file to `.bin` does not change its format.
 4. Click **Upload**. Compare the displayed file size and MD5 with your local
-   file and wait for the upload to finish. Image-format validation does not
-   establish that the model or hardware revision is correct.
+   file and wait for the upload to finish. The page checks the FIP structure
+   and embedded U-Boot compatible strings for these builds, but this does not
+   establish compatibility with every PCB revision or secure-boot configuration.
 5. Click **Update** after the page confirms the upload. Wait for successful
    completion and the router's automatic restart. Keep power connected
    throughout the write; do not restart or submit another update while flashing.
 6. Restore the PC's normal network settings when finished.
 
-The Web implementation checks the FIP header and writes the `fip` target
-through the model's storage writer, which reads back the written data for
-verification. The `/uboot.html` operation does **not** write BL2. This is
-why the file to upload here is the complete `fip.bin`, despite the page
-being named "U-Boot update".
+The Web implementation checks the FIP header and, for these builds, runs the
+same FIP/U-Boot compatibility check as the serial upgrader. It writes the
+`fip` target through the model's storage writer, which reads back the written
+data for verification. The `/uboot.html` operation does **not** write BL2.
+This is why the file to upload here is the complete `fip.bin`, despite the
+page being named "U-Boot update".
 
 ## Install Through the Serial Console and TFTP
 

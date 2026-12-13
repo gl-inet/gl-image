@@ -118,7 +118,7 @@ static int do_mtkupgrade(struct cmd_tbl *cmdtp, int flag, int argc,
 	int ret = CMD_RET_SUCCESS;
 	ulong data_load_addr;
 	size_t data_size = 0;
-	bool do_action;
+	bool do_action = false;
 
 	board_upgrade_data_parts(&upgrade_parts, &num_parts);
 
