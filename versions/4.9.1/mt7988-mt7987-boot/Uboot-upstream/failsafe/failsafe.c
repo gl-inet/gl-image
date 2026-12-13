@@ -19,6 +19,10 @@
 #include <version_string.h>
 #include "fs.h"
 
+#ifdef CONFIG_MTK_UPGRADE_FIP_VERIFY
+#include "../board/mediatek/common/fip_helper.h"
+#endif
+
 static u32 upload_data_id;
 static const void *upload_data;
 static size_t upload_size;
@@ -36,7 +40,7 @@ enum {
     FW_TYPE_FW
 };
 
-typedef struct fip_toc_header {
+typedef struct failsafe_fip_toc_header {
     uint32_t        name;
     uint32_t        serial_number;
     uint64_t        flags;
@@ -85,7 +89,15 @@ static bool verify_fip(const void *data, size_t size)
 	if (size < sizeof(fip_toc_header_t))
 		return false;
 
-	return header->name == TOC_HEADER_NAME;
+	if (header->name != TOC_HEADER_NAME)
+		return false;
+
+#ifdef CONFIG_MTK_UPGRADE_FIP_VERIFY
+	/* Match the serial upgrader's FIP and U-Boot compatibility checks. */
+	return !fip_check_uboot_data(data, size);
+#else
+	return true;
+#endif
 #endif
 }
 
